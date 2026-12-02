@@ -5,6 +5,7 @@ import MachinesView from './MachinesView';
 import MemoryAgentSettings from './MemoryAgentSettings';
 import { McpGrantsTab } from './settings/McpGrantsTab';
 import { HubTab } from './settings/HubTab';
+import { WindowChromeCard } from './settings/WindowChromeCard';
 import { StoragePanel } from './settings/StoragePanel';
 import { BackButton } from './ui/BackButton';
 import { TabBar } from './ui/TabBar';
@@ -372,6 +373,8 @@ const PreferencesScreen = () => {
                 </button>
               </div>
             </div>
+
+            <WindowChromeCard />
           </div>
         )}
         {activeTab === 'storage' && <StoragePanel />}

@@ -291,6 +291,41 @@ credential works before choosing (an authenticated `ls-remote` with
 each), or a prompt that lets the user pick; for the delimiter case, a
 parse that can tell a path `@` from a password one — neither is built.
 
+## The undecorated Linux window and a flash-free startup are unverified
+
+**Symptom:** With the native title bar turned off in Settings, resizing from the
+window edges and dragging the header may misbehave on some desktops, and the
+native bar might still show briefly at launch. Nothing has been observed either
+way.
+
+**Cause:** On Linux the `main` window is created hidden
+(`src-tauri/tauri.linux.conf.json`) and `setup` applies the stored preference
+before showing it. That is meant to keep the native bar off the first frame, but
+no compositor has been watched to confirm it. The live toggle still goes through
+GTK `set_decorations` on an already-mapped window, which has not been verified on
+every compositor. The undecorated GTK3 window's resize edges and header drag
+are likewise unverified, and the window controls sit flush against the header's
+right edge, where a resize border would be. The header-density thresholds that
+make room for the controls, `HEADER_WINDOW_CONTROLS_PX` in
+`src/lib/headerLayout.ts`, were computed from the controls' CSS, not measured
+in WebKitGTK.
+
+With the native bar off, a dialog built on `ui/Modal` keeps a title strip with
+the drag region and window controls above it. Surfaces that draw their own
+`fixed inset-0` backdrop instead, among them `GateView`, `StartFeatureModal`,
+`EnvModal`, `CommandPalette`, `DocsPanel` and `ShortcutHelp`, still cover the
+header controls, so the window cannot be dragged, minimized or closed from the
+app until they are dismissed.
+
+**Workaround:** Turning the native bar back on restores the system's own resize
+edges and drag. Demeteo cannot detect a compositor that ignores
+`set_decorations`: the switch and the header follow the requested value, even
+where the window itself did not change.
+
+**What would close it:** a smoke test with `npm run dev:tauri` on the
+compositors Demeteo targets, watching the first frame of a launch with the bar
+off, and a measurement of the header in WebKitGTK.
+
 ## References
 
 - [tauri-apps/tauri#10702](https://github.com/tauri-apps/tauri/issues/10702) — Error 71 dispatching to Wayland display

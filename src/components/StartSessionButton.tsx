@@ -62,10 +62,11 @@ export function StartSessionButton({
   const launchingRef = useRef(false);
 
   // Close the agent dropdown on an outside click or Escape, mirroring
-  // NewTerminalMenu's popover behavior.
+  // NewTerminalMenu's popover behavior. The outside press is `pointerdown` for
+  // the reason given in `src/components/AccountMenu.tsx`.
   useEffect(() => {
     if (!menuOpen) return;
-    const onDocClick = (e: globalThis.MouseEvent) => {
+    const onDocClick = (e: globalThis.PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
@@ -73,10 +74,10 @@ export function StartSessionButton({
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') setMenuOpen(false);
     };
-    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('pointerdown', onDocClick);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('pointerdown', onDocClick);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [menuOpen]);

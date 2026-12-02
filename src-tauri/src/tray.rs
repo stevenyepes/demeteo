@@ -13,6 +13,7 @@
 use crate::commands::app_session::{parse_run_in_background, RUN_IN_BACKGROUND_KEY};
 use crate::state::AppContext;
 use crate::terminal;
+use crate::MAIN_WINDOW;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
@@ -22,9 +23,6 @@ use tauri::Manager;
 pub const MENU_ID_SHOW: &str = "show";
 pub const MENU_ID_HIDE: &str = "hide";
 pub const MENU_ID_QUIT: &str = "quit";
-
-/// The label used for the `"main"` webview window throughout the app.
-const MAIN_WINDOW: &str = "main";
 
 /// Records whether the system tray was actually created at startup.
 ///

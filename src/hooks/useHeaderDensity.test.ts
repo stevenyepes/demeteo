@@ -59,4 +59,22 @@ describe('useHeaderDensity', () => {
     const live = resizeObserverStubs.filter((o) => o.disconnect.mock.calls.length === 0);
     expect(live).toEqual([]);
   });
+
+  it('re-decides at the same width when the window controls appear', () => {
+    const { result, rerender } = renderHook(({ controls }) => useHeaderDensity(controls), {
+      initialProps: { controls: false },
+    });
+    const el = element(1500);
+    act(() => result.current.setHeaderEl(el));
+    const latest = () => {
+      const mine = resizeObserverStubs.filter((o) => o.observe.mock.calls.some(([t]) => t === el));
+      return mine[mine.length - 1];
+    };
+    act(() => latest()?.trigger());
+    expect(result.current.density).toBe('labels');
+
+    rerender({ controls: true });
+    act(() => latest()?.trigger());
+    expect(result.current.density).toBe('icons');
+  });
 });

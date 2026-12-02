@@ -1,8 +1,8 @@
 // Behaviour tests for the account control (spec AC4).
 //
-// The outside-click path uses `fireEvent.mouseDown`, not `userEvent.click`: the
-// listener is a `mousedown` handler (the `NotificationBell` precedent), so a
-// synthetic click alone would never reach it and the case would pass vacuously.
+// The outside-click path uses `fireEvent.pointerDown`, not `fireEvent.click`: the
+// listener is a `pointerdown` handler, so a bare synthetic click would never
+// reach it and the case would pass vacuously.
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -119,7 +119,7 @@ describe('AccountMenu', () => {
 
   // The path a container-scoped `onKeyDown` cannot see: clicking the identity
   // line — a non-focusable `<div>` inside the menu — blurs to `<body>`, which the
-  // outside-mousedown listener ignores (the target is inside the container) and
+  // outside-press listener ignores (the target is inside the container) and
   // which is not a descendant of the container either, so a React handler on it
   // never runs and the menu is stuck open. WKWebView reaches the same state
   // without any click: Safari does not focus a `<button>` on mousedown.
@@ -130,7 +130,7 @@ describe('AccountMenu', () => {
     await userEvent.click(trigger);
 
     const menu = screen.getByTestId('topbar-account-menu');
-    fireEvent.mouseDown(screen.getByTestId('topbar-account-identity'));
+    fireEvent.pointerDown(screen.getByTestId('topbar-account-identity'));
     (document.activeElement as HTMLElement | null)?.blur();
 
     expect(menu).toBeInTheDocument();
@@ -195,13 +195,13 @@ describe('AccountMenu', () => {
     expect(seen).not.toHaveBeenCalled();
   });
 
-  it('closes on a mousedown outside the control', async () => {
+  it('closes on a press outside the control', async () => {
     render(<AccountMenu connectedProvider={provider} onNavigateSettings={() => {}} overlayOpen={false} />);
 
     await userEvent.click(screen.getByTestId('topbar-account-trigger'));
     expect(screen.getByTestId('topbar-account-menu')).toBeInTheDocument();
 
-    fireEvent.mouseDown(document.body);
+    fireEvent.pointerDown(document.body);
 
     expect(screen.queryByTestId('topbar-account-menu')).toBeNull();
     expect(screen.getByTestId('topbar-account-trigger')).toHaveAttribute('aria-expanded', 'false');
@@ -212,16 +212,16 @@ describe('AccountMenu', () => {
     const removeSpy = vi.spyOn(document, 'removeEventListener');
 
     render(<AccountMenu connectedProvider={provider} onNavigateSettings={() => {}} overlayOpen={false} />);
-    const mousedownAdds = () =>
-      addSpy.mock.calls.filter(([type]) => type === 'mousedown').length;
+    const pressAdds = () =>
+      addSpy.mock.calls.filter(([type]) => type === 'pointerdown').length;
 
-    expect(mousedownAdds()).toBe(0);
+    expect(pressAdds()).toBe(0);
 
     await userEvent.click(screen.getByTestId('topbar-account-trigger'));
-    expect(mousedownAdds()).toBe(1);
+    expect(pressAdds()).toBe(1);
 
     await userEvent.keyboard('{Escape}');
-    expect(removeSpy.mock.calls.filter(([type]) => type === 'mousedown')).toHaveLength(1);
+    expect(removeSpy.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(1);
   });
 
   it('installs the Escape listener only while the menu is open', async () => {

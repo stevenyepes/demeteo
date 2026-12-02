@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import type { TerminalLocations, TerminalWorktree } from '../types';
 import { createTerminalWorktree, listTerminalBranches, listTerminalLocations } from '../lib/terminal';
+import { installDragRegionStandIn } from '../test/dragRegionStandIn';
 import { NewTerminalMenu } from './NewTerminalMenu';
 
 function locations(worktrees: TerminalWorktree[]): TerminalLocations {
@@ -63,6 +64,23 @@ beforeEach(() => {
 });
 
 describe('NewTerminalMenu terminal worktree locations', () => {
+  it('closes the dropdown on a press on a window drag region', async () => {
+    vi.mocked(listTerminalLocations).mockResolvedValue(locations([]));
+    const removeStandIn = installDragRegionStandIn();
+    try {
+      mount();
+      render(<div data-tauri-drag-region data-testid="drag-region" />);
+      await userEvent.click(screen.getByTestId('new-terminal-caret'));
+      expect(screen.getByTestId('new-terminal-dropdown')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByTestId('drag-region'));
+
+      expect(screen.queryByTestId('new-terminal-dropdown')).toBeNull();
+    } finally {
+      removeStandIn();
+    }
+  });
+
   it('requires an explicit project location before enabling shell or agent launch', async () => {
     vi.mocked(listTerminalLocations).mockResolvedValue(locations([]));
     mount();
