@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Search, Sliders, Globe, Inbox, TerminalSquare } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { AccountMenu } from './AccountMenu';
+import { WindowControls } from './WindowControls';
 import { HeaderNavItem } from './ui/HeaderNavItem';
 import { bucketFor } from '../lib/remoteRunBuckets';
 import { hasEscapeOverlay } from '../lib/escapeLadder';
 import { useHeaderDensity } from '../hooks/useHeaderDensity';
 import { useNavigation, useUIState, useTerminalPanel } from '../context';
 import { listMirroredRuns } from '../lib/remoteRuns';
+import { useWindowChrome } from '../lib/windowChrome';
 import type { Provider } from '../types';
 
 interface TopBarProps {
@@ -18,7 +20,9 @@ function TopBar({ connectedProvider }: TopBarProps) {
   const { navigate, view } = useNavigation();
   const { ui, uiDispatch } = useUIState();
   const { state: terminalState } = useTerminalPanel();
-  const { setHeaderEl, density } = useHeaderDensity();
+  const chrome = useWindowChrome();
+  const showWindowControls = chrome !== null && chrome.supported && !chrome.decorated;
+  const { setHeaderEl, density } = useHeaderDensity(showWindowControls);
   const terminalsActive = view.kind === 'terminals';
 
   // Ambient badge for the Remote Runs entry point — without this, a
@@ -60,21 +64,36 @@ function TopBar({ connectedProvider }: TopBarProps) {
         ? `Runs — ${runningCount} remote run${runningCount === 1 ? '' : 's'} in progress`
         : 'Runs — every run launched on a remote machine';
 
+  // Bare `data-tauri-drag-region` drags only when the pressed element is
+  // itself marked, so every surface a pointer can land on carries one. Never
+  // `"deep"`: it would make the account menu and notification popovers drag
+  // the window.
+  //
+  // The attribute exists only while this header is the title bar. Tauri's
+  // injected drag.js runs on every platform: on a marked element it calls
+  // `preventDefault()` and `stopImmediatePropagation()`, then invokes
+  // `start_dragging` with no `catch`, and only Linux is granted that permission
+  // (`capabilities/linux-window.json`). Marked elsewhere, every press on the
+  // header is a denied IPC call, and a double-click maximizes a window whose
+  // native bar already does that. With the native bar on, the header must
+  // neither drag nor maximize either.
+  const dragRegion = showWindowControls ? { 'data-tauri-drag-region': true } : {};
   return (
     <header
       ref={setHeaderEl}
+      {...dragRegion}
       className="h-14 border-b border-white/5 bg-surface-sidebar grid grid-cols-[minmax(0,1fr)_auto_minmax(min-content,1fr)] items-center gap-4 px-6 z-20 relative shrink-0"
     >
-      <div data-testid="topbar-brand" className="flex items-center gap-4 min-w-0">
-        <img src="/icon.png" alt="Demeteo" className="w-8 h-8 rounded-lg shrink-0" />
-        <h1 className="font-heading font-bold tracking-wide text-lg text-white truncate">demeteo</h1>
+      <div data-testid="topbar-brand" {...dragRegion} className="flex items-center gap-4 min-w-0">
+        <img src="/icon.png" alt="Demeteo" {...dragRegion} className="w-8 h-8 rounded-lg shrink-0" />
+        <h1 {...dragRegion} className="font-heading font-bold tracking-wide text-lg text-white truncate">demeteo</h1>
       </div>
 
       {/* The centre track's width is the nav labels' whole budget — it comes
           out of both side tracks, and `24vw` is what leaves the labelled
           cluster room at the 1440 default window. Re-measure before widening
           it (src/lib/headerLayout.ts). */}
-      <div data-testid="topbar-center" className="flex items-center justify-center">
+      <div data-testid="topbar-center" {...dragRegion} className="flex items-center justify-center">
         {/* A real `<button>`, not `role="button"` + `tabIndex` + `onKeyDown`:
             Enter/Space activation, tab order and the focus ring come from the
             platform. It takes no `aria-label` — its contents already name it,
@@ -107,7 +126,7 @@ function TopBar({ connectedProvider }: TopBarProps) {
           `overflow-hidden` here is the other way to bound it and is wrong: the
           account menu is absolutely positioned inside this track and would be
           clipped out of existence. */}
-      <div data-testid="topbar-nav" className="flex items-center gap-2 justify-self-end">
+      <div data-testid="topbar-nav" {...dragRegion} className="flex items-center gap-2 justify-self-end">
         <HeaderNavItem
           icon={Sliders}
           label="Workflows"
@@ -158,6 +177,7 @@ function TopBar({ connectedProvider }: TopBarProps) {
           onNavigateSettings={() => navigate({ kind: 'settings' })}
           overlayOpen={hasEscapeOverlay(ui, view)}
         />
+        {showWindowControls && <WindowControls />}
       </div>
     </header>
   );

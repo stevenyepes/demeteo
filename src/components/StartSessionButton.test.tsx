@@ -6,6 +6,7 @@ import { invoke, type InvokeArgs } from '@tauri-apps/api/core';
 
 import { NavigationProvider, useNavigation } from '../context/NavigationContext';
 import { TerminalPanelProvider } from '../context/TerminalPanelProvider';
+import { installDragRegionStandIn } from '../test/dragRegionStandIn';
 import { StartSessionButton } from './StartSessionButton';
 
 let nextSessionId = 0;
@@ -103,6 +104,22 @@ describe('StartSessionButton', () => {
       launchCommand: 'claude',
     });
     expect(screen.getByTestId('nav-view').textContent).toBe('terminals');
+  });
+
+  it('closes the agent dropdown on a press on a window drag region', async () => {
+    const removeStandIn = installDragRegionStandIn();
+    try {
+      mount();
+      render(<div data-tauri-drag-region data-testid="drag-region" />);
+      await userEvent.click(screen.getByTestId('start-session-caret'));
+      expect(screen.getByTestId('start-session-dropdown')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByTestId('drag-region'));
+
+      expect(screen.queryByTestId('start-session-dropdown')).toBeNull();
+    } finally {
+      removeStandIn();
+    }
   });
 
   it('disables both buttons while an open() call is in flight', async () => {

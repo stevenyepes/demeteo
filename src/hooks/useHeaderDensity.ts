@@ -14,11 +14,15 @@ import { type HeaderDensity, nextHeaderDensity } from '../lib/headerLayout';
  * still answer — jsdom's observer double fires exactly that way, and it is the
  * only reason the ladder is reachable from a test at all.
  *
+ * `windowControls` widens the cluster being fitted. It is an effect dependency
+ * so a live decorations toggle re-arms the observer, whose first callback
+ * re-decides at the current width without a resize.
+ *
  * `nextHeaderDensity` returns its `prev` by identity inside the band, so React
  * bails out and a resize drag renders nothing below a component that sits above
  * every view (`docs/UI_REDESIGN_PLAN.md` §4.1).
  */
-export function useHeaderDensity(): {
+export function useHeaderDensity(windowControls = false): {
   setHeaderEl: (el: HTMLElement | null) => void;
   density: HeaderDensity;
 } {
@@ -29,11 +33,11 @@ export function useHeaderDensity(): {
     if (!headerEl || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
       const width = headerEl.offsetWidth;
-      setDensity((prev) => nextHeaderDensity(width, prev));
+      setDensity((prev) => nextHeaderDensity(width, prev, windowControls));
     });
     observer.observe(headerEl);
     return () => observer.disconnect();
-  }, [headerEl]);
+  }, [headerEl, windowControls]);
 
   return { setHeaderEl, density };
 }

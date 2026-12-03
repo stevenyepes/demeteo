@@ -9,11 +9,14 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import TopBar from './TopBar';
 import { NavigationProvider, UIStateProvider, useNavigation, useUIState } from '../context';
 import { listMirroredRuns } from '../lib/remoteRuns';
+import { invoke } from '@tauri-apps/api/core';
+import { resetWindowChromeStoreForTests } from '../lib/windowChrome';
+import { installDragRegionStandIn } from '../test/dragRegionStandIn';
 import { resizeObserverStubs } from '../test/setup';
 import type { AppView, Provider, RemoteRunMirror, TerminalTabDescriptor } from '../types';
 
@@ -88,6 +91,7 @@ async function mount(connectedProvider: Provider | null = null): Promise<Holder>
 }
 
 beforeEach(() => {
+  resetWindowChromeStoreForTests();
   terminalTabs.current = [];
   vi.mocked(listMirroredRuns).mockResolvedValue([]);
 });
@@ -389,6 +393,191 @@ describe('TopBar — account control (AC4)', () => {
     const images = [...nav.querySelectorAll('img')];
     expect(images).toHaveLength(1);
     expect(screen.getByTestId('topbar-account-trigger')).toContainElement(images[0]);
+  });
+});
+
+function backend(probe: () => Promise<unknown>) {
+  vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+    if (cmd === 'get_window_chrome') return probe();
+    throw new Error(`unexpected command ${cmd}`);
+  });
+}
+
+describe('TopBar — window drag region', () => {
+  const ATTR = 'data-tauri-drag-region';
+  // React renders a bare boolean `data-*` as "true"; drag.js treats that and ""
+  // as the same self-only region.
+  const BARE = /^(true)?$/;
+  const UNDECORATED = async () => ({ supported: true, nativeTitleBar: false, decorated: false });
+
+  beforeEach(() => backend(UNDECORATED));
+
+  // Tauri's drag.js starts a drag only when `composedPath()[0]` is the element
+  // carrying a bare attribute, so the header alone drags almost nothing: each
+  // surface the pointer can land on needs its own.
+  it('marks the header, the three tracks, the logo and the title', async () => {
+    await mount();
+
+    const header = screen.getByTestId('topbar-nav').parentElement as HTMLElement;
+    const marked = [
+      header,
+      screen.getByTestId('topbar-brand'),
+      screen.getByAltText('Demeteo'),
+      screen.getByRole('heading', { level: 1 }),
+      screen.getByTestId('topbar-center'),
+      screen.getByTestId('topbar-nav'),
+    ];
+    for (const el of marked) expect(el.getAttribute(ATTR)).toMatch(BARE);
+    expect([...header.parentElement!.querySelectorAll(`[${ATTR}]`)]).toEqual(marked);
+  });
+
+  // drag.js runs on every platform and invokes `start_dragging`, which only
+  // Linux is granted, so the attribute exists only while the header is the
+  // title bar. jsdom has no drag.js; the absence is the whole contract.
+  describe.each([
+    ['the platform does not support custom chrome', { supported: false, nativeTitleBar: false, decorated: false }],
+    ['the native title bar is on', { supported: true, nativeTitleBar: true, decorated: true }],
+  ])('when %s', (_label, chrome) => {
+    it('marks nothing', async () => {
+      backend(async () => chrome);
+      await mount();
+      expect(document.querySelectorAll(`[${ATTR}]`)).toHaveLength(0);
+    });
+  });
+
+  it('marks nothing before the probe resolves', async () => {
+    backend(() => new Promise(() => {}));
+    await mount();
+    expect(document.querySelectorAll(`[${ATTR}]`)).toHaveLength(0);
+  });
+
+  it('marks nothing when the probe rejects', async () => {
+    backend(async () => {
+      throw new Error('no backend');
+    });
+    await mount();
+    expect(document.querySelectorAll(`[${ATTR}]`)).toHaveLength(0);
+  });
+
+  // `deep` would make a click anywhere inside a popover start a window drag.
+  it('never uses the deep value', async () => {
+    await mount();
+
+    const regions = [...document.querySelectorAll(`[${ATTR}]`)];
+    expect(regions.length).toBeGreaterThan(0);
+    for (const el of regions) expect(el.getAttribute(ATTR)).not.toBe('deep');
+  });
+
+  it('keeps every control and popover root out of the drag region', async () => {
+    await mount({
+      id: 'p1',
+      type: 'github',
+      name: 'GitHub',
+      host: 'github.com',
+      pat: '',
+      username: 'octocat',
+      avatarUrl: '',
+    });
+
+    const nav = screen.getByTestId('topbar-nav');
+    const controls = [
+      ...nav.querySelectorAll('button, input, [role="button"], [role="menuitem"]'),
+      ...screen.getByTestId('topbar-center').querySelectorAll('button, input'),
+    ];
+    expect(controls.length).toBeGreaterThan(0);
+    for (const el of controls) expect(el).not.toHaveAttribute(ATTR);
+
+    const accountRoot = screen.getByTestId('topbar-account-trigger').parentElement as HTMLElement;
+    const bellRoot = screen.getByRole('button', { name: /notifications/i }).parentElement as HTMLElement;
+    for (const root of [accountRoot, bellRoot]) {
+      expect(root).not.toBe(nav);
+      expect(root).not.toHaveAttribute(ATTR);
+    }
+  });
+
+  describe('with a popover open', () => {
+    let removeStandIn: () => void;
+    beforeEach(() => {
+      removeStandIn = installDragRegionStandIn();
+    });
+    afterEach(() => removeStandIn());
+
+    const header = () => screen.getByTestId('topbar-nav').parentElement as HTMLElement;
+    const logo = () => screen.getByAltText('Demeteo');
+    const accountTrigger = () => screen.getByTestId('topbar-account-trigger');
+    const accountMenu = () => screen.queryByTestId('topbar-account-menu');
+    const bellTrigger = () => screen.getByRole('button', { name: /notifications/i });
+    const bellPanel = () => screen.queryByText('No notifications yet');
+
+    it.each([
+      ['account menu', 'header', accountTrigger, accountMenu, header],
+      ['account menu', 'logo', accountTrigger, accountMenu, logo],
+      ['notification panel', 'header', bellTrigger, bellPanel, header],
+      ['notification panel', 'logo', bellTrigger, bellPanel, logo],
+    ])('closes the %s on a press on the %s', async (_popover, _where, trigger, popover, surface) => {
+      await mount();
+      expect(surface()).toHaveAttribute(ATTR);
+      await userEvent.click(trigger());
+      expect(popover()).toBeInTheDocument();
+
+      await userEvent.click(surface());
+
+      expect(popover()).toBeNull();
+    });
+  });
+});
+
+describe('TopBar — window controls', () => {
+  const CONTROL_NAMES = ['Minimize window', 'Maximize or restore window', 'Close window'];
+
+  function controlsShown(): boolean {
+    return screen.queryByTestId('window-controls') !== null;
+  }
+
+  it('shows the controls in the nav track when supported and undecorated', async () => {
+    backend(async () => ({ supported: true, nativeTitleBar: false, decorated: false }));
+    await mount();
+
+    const nav = screen.getByTestId('topbar-nav');
+    for (const name of CONTROL_NAMES) {
+      expect(within(nav).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(nav.lastElementChild).toBe(screen.getByTestId('window-controls'));
+  });
+
+  it('keeps the controls off the drag region', async () => {
+    backend(async () => ({ supported: true, nativeTitleBar: false, decorated: false }));
+    await mount();
+
+    const controls = screen.getByTestId('window-controls');
+    expect(controls).not.toHaveAttribute('data-tauri-drag-region');
+    expect(controls.querySelector('[data-tauri-drag-region]')).toBeNull();
+  });
+
+  it('hides the controls while the native title bar is on', async () => {
+    backend(async () => ({ supported: true, nativeTitleBar: true, decorated: true }));
+    await mount();
+    expect(controlsShown()).toBe(false);
+  });
+
+  it('hides the controls where the platform does not support them', async () => {
+    backend(async () => ({ supported: false, nativeTitleBar: false, decorated: false }));
+    await mount();
+    expect(controlsShown()).toBe(false);
+  });
+
+  it('hides the controls when the probe rejects', async () => {
+    backend(async () => {
+      throw new Error('no backend');
+    });
+    await mount();
+    expect(controlsShown()).toBe(false);
+  });
+
+  it('hides the controls until the probe resolves', async () => {
+    backend(() => new Promise(() => {}));
+    await mount();
+    expect(controlsShown()).toBe(false);
   });
 });
 

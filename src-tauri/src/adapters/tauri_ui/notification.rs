@@ -2,10 +2,6 @@ use crate::ports::notification::{DomainEvent, NotificationPort};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 
-/// The label of the `"main"` webview window whose visibility/focus gates
-/// OS notifications.
-const MAIN_WINDOW: &str = "main";
-
 pub struct TauriNotificationAdapter {
     app: AppHandle,
 }
@@ -285,14 +281,15 @@ impl NotificationPort for TauriNotificationAdapter {
             // the toggle the Preferences copy advertises, rather than firing for
             // users who never enabled the feature whenever the window loses focus.
             if crate::tray::run_in_background_enabled(&self.app) {
-                let window_hidden_or_unfocused = match self.app.get_webview_window(MAIN_WINDOW) {
-                    Some(window) => {
-                        let visible = window.is_visible().unwrap_or(false);
-                        let focused = window.is_focused().unwrap_or(false);
-                        !visible || !focused
-                    }
-                    None => true,
-                };
+                let window_hidden_or_unfocused =
+                    match self.app.get_webview_window(crate::MAIN_WINDOW) {
+                        Some(window) => {
+                            let visible = window.is_visible().unwrap_or(false);
+                            let focused = window.is_focused().unwrap_or(false);
+                            !visible || !focused
+                        }
+                        None => true,
+                    };
                 // Only build the notification when the window is out of view *and*
                 // the OS will actually deliver it — an ungranted permission would
                 // otherwise make the show silently no-op (macOS/mobile), leaving

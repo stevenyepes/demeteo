@@ -44,7 +44,9 @@ describe('PostReviewComment', () => {
     expect(
       screen.getByText(/visible to everyone with access to the repository/),
     ).toBeInTheDocument();
-    expect(vi.mocked(invoke)).not.toHaveBeenCalled();
+    // The confirmation is a `Modal`, which reads the window chrome as it mounts.
+    const commands = vi.mocked(invoke).mock.calls.map(([cmd]) => cmd);
+    expect(commands.filter((cmd) => cmd !== 'get_window_chrome')).toEqual([]);
   });
 
   it('names the pull request in the confirmation', async () => {

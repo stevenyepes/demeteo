@@ -282,10 +282,12 @@ export function NewTerminalMenu({
   }, [currentProjectId, projectRepository?.id]);
 
   // While open: close on an outside click or Escape, and move focus into the
-  // search field so keyboard users can type-to-filter straight away.
+  // search field so keyboard users can type-to-filter straight away. The
+  // outside press is `pointerdown` for the reason given in
+  // `src/components/AccountMenu.tsx`.
   useEffect(() => {
     if (!openMenu) return;
-    const onDocClick = (e: globalThis.MouseEvent) => {
+    const onDocClick = (e: globalThis.PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpenMenu(false);
       }
@@ -297,12 +299,12 @@ export function NewTerminalMenu({
         triggerRef.current?.focus();
       }
     };
-    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('pointerdown', onDocClick);
     document.addEventListener('keydown', onKeyDown);
     // Defer focus a tick so the popover has painted.
     const t = window.setTimeout(() => searchRef.current?.focus(), 0);
     return () => {
-      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('pointerdown', onDocClick);
       document.removeEventListener('keydown', onKeyDown);
       window.clearTimeout(t);
     };

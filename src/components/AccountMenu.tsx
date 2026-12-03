@@ -38,22 +38,27 @@ export function AccountMenu({
 
   // Outside click closes the menu (`NotificationBell`'s handler shape). The
   // listener exists only while open, so a closed menu costs nothing on every
-  // mousedown in the app.
+  // press in the app.
+  //
+  // `pointerdown`, never `mousedown`: Tauri's injected drag.js swallows a left
+  // `mousedown` on a `data-tauri-drag-region` element with
+  // `stopImmediatePropagation`, so a later document listener never hears a press
+  // on the undecorated window's header.
   useEffect(() => {
     if (!open) return;
-    const handler = (e: MouseEvent) => {
+    const handler = (e: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('pointerdown', handler);
+    return () => document.removeEventListener('pointerdown', handler);
   }, [open]);
 
   // Escape is listened for on the document, not the container, because focus is
   // reachably *outside* the container while the menu is open: clicking the
   // identity line — a non-focusable `<div>` — blurs to `<body>`, which the
-  // mousedown handler above leaves open (the target is inside the container) and
+  // outside-press handler above leaves open (the target is inside the container) and
   // which no container-scoped React handler can see. WKWebView reaches that state
   // with no click at all: Safari does not focus a `<button>` on mousedown, so a
   // container-scoped handler would be dead from the moment the menu opens on the

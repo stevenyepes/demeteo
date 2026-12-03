@@ -63,3 +63,28 @@ fn run_in_background_unknown_value_is_false() {
     assert!(!parse_run_in_background(Some("1".to_string())));
     assert!(!parse_run_in_background(Some("TRUE".to_string())));
 }
+
+/// Unlike `run_in_background`, an absent `native_title_bar` key means ON.
+#[test]
+fn native_title_bar_absent_key_is_true() {
+    assert!(parse_native_title_bar(None));
+}
+
+#[test]
+fn native_title_bar_only_exact_false_is_off() {
+    assert!(!parse_native_title_bar(Some("false".to_string())));
+    assert!(parse_native_title_bar(Some("true".to_string())));
+}
+
+/// A corrupt or legacy row must never strip the user's window controls.
+#[test]
+fn native_title_bar_unknown_value_is_true() {
+    assert!(parse_native_title_bar(Some(String::new())));
+    assert!(parse_native_title_bar(Some("0".to_string())));
+    assert!(parse_native_title_bar(Some("FALSE".to_string())));
+}
+
+#[test]
+fn native_title_bar_key_is_outside_the_ui_namespace() {
+    assert!(!NATIVE_TITLE_BAR_KEY.starts_with("ui."));
+}

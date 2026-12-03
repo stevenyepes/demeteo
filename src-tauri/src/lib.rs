@@ -6,6 +6,7 @@ pub mod forward;
 pub mod sftp;
 pub mod terminal;
 pub mod tray;
+pub mod window;
 
 // `domain`, `ports`, `application`, `shared`, `error`, `infrastructure`,
 // `paths`, `ssh_util`, `credential_cache`, and `state` live in `demeteo-core`
@@ -32,6 +33,10 @@ pub const RELEASE_CHANNEL: &str = match option_env!("DEMETEO_RELEASE_CHANNEL") {
     Some(c) => c,
     None => "stable",
 };
+
+/// The label of the `"main"` webview window, shared by every module that
+/// reaches it through a `Manager`.
+pub const MAIN_WINDOW: &str = "main";
 
 use composition::{build_core_context_with_policy_writer, CoreConfig, ExecutionMode};
 use forward::ForwardState;
@@ -330,6 +335,9 @@ pub fn run() {
                 hub.start_socket();
             }
 
+            #[cfg(target_os = "linux")]
+            let app_settings = ctx.app_settings.clone();
+
             app.manage(ctx);
             app.manage(commands::hub::HubPolicySettings(hub_policy_writer));
             app.manage(SessionState::default());
@@ -358,10 +366,18 @@ pub fn run() {
             // Set 1.25x zoom on Linux to offset the container 1x scaling fallback
             #[cfg(target_os = "linux")]
             {
-                if let Some(webview) = app.get_webview_window("main") {
+                if let Some(webview) = app.get_webview_window(MAIN_WINDOW) {
                     let _ = webview.set_zoom(1.25);
                 }
             }
+
+            // `tauri.linux.conf.json` creates `main` hidden, so the native title
+            // bar preference is applied before the window is shown. Keep this
+            // below the zoom, which would otherwise visibly jump, and add no
+            // early return above it: that would leave a running app with no
+            // window.
+            #[cfg(target_os = "linux")]
+            window::show_main_window_at_startup(app.handle(), app_settings.as_ref());
 
             Ok(())
         })
@@ -430,6 +446,8 @@ pub fn run() {
             commands::app_session::set_workspace_dir_setting,
             commands::app_session::get_run_in_background,
             commands::app_session::set_run_in_background,
+            commands::app_session::get_window_chrome,
+            commands::app_session::set_native_title_bar,
             commands::messages::get_messages,
             commands::messages::append_message,
             terminal::set_machine_secret,

@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
 import { useOverlay } from '../../hooks/useOverlay';
+import { useWindowChrome } from '../../lib/windowChrome';
+import { ModalTitleStrip } from './ModalTitleStrip';
 import { OverlayPortal } from './OverlayPortal';
 
 interface ModalProps {
@@ -14,6 +16,8 @@ export function Modal({ onClose, children, className = '', backdropClassName = '
   // once — and a dialog added later is covered the day it is written, which a
   // per-modal flag never was (audit F35).
   useOverlay();
+  const chrome = useWindowChrome();
+  const showTitleStrip = chrome !== null && chrome.supported && !chrome.decorated;
 
   useEffect(() => {
     if (!onClose) return;
@@ -30,12 +34,15 @@ export function Modal({ onClose, children, className = '', backdropClassName = '
   return (
     <OverlayPortal>
       <div
-        className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 ${backdropClassName}`}
+        className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 ${backdropClassName}${showTitleStrip ? ' pt-14' : ''}`}
         onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
       >
         <div className={className}>
           {children}
         </div>
+        {/* After the dialog, so one too tall to fit under it cannot paint
+            over the window controls. */}
+        {showTitleStrip && <ModalTitleStrip />}
       </div>
     </OverlayPortal>
   );

@@ -65,6 +65,22 @@
  * therefore sits above 1382 rather than at it, and the band's upper edge is the
  * default window width itself.
  *
+ * **Decorations off adds `WindowControls` to the cluster.** With the native title
+ * bar off, `TopBar` renders three ghost buttons as the last child of
+ * `topbar-nav`, and that widens both cluster figures by
+ * {@link HEADER_WINDOW_CONTROLS_PX}. That figure is **computed from the
+ * stylesheet, not measured**: the controls are icon-only, so no font metric
+ * enters it — three `sm` buttons (`px-2.5` + 1px border each side + a 16/14/16px
+ * icon = 38 + 36 + 38), two `gap-1` (8), the wrapper's `ml-2` (8) and the
+ * cluster's own `gap-2` before it (8). Both thresholds therefore move right by
+ * the extra width divided by the side track's `0.38` share, which puts the
+ * labelled fit point near 1740px: the default 1440 window is icon-only in this
+ * state, and the icon-only cluster (368px) overruns the 349px side track by 19px
+ * at the 1024px floor, where the `min-content` floor in `TopBar.tsx` moves the
+ * search box off centre. Both shifted thresholds stay under 1867, so the `0.38`
+ * arm is the only one that matters. The default (decorations-on) numbers are
+ * untouched. Re-measure this figure in WebKitGTK when `WindowControls` changes.
+ *
  * Re-measure both cluster widths before touching the gaps, the clamp, or the
  * number of nav entries — every one of them moves the fit point, and the
  * arithmetic above under-reports the labelled cluster by 45px on its own.
@@ -83,9 +99,21 @@ export const HEADER_ICONS_BELOW_PX = 1392;
  *  app opens at renders labelled. */
 export const HEADER_LABELS_AT_PX = 1440;
 
-export function nextHeaderDensity(width: number, current: HeaderDensity): HeaderDensity {
+/** Width `WindowControls` adds to the right cluster; see the header comment. */
+export const HEADER_WINDOW_CONTROLS_PX = 136;
+/** The side track's share of the header width, on the centre clamp's `24vw` arm. */
+const SIDE_TRACK_SHARE = 0.38;
+
+const CONTROLS_SHIFT_PX = Math.ceil(HEADER_WINDOW_CONTROLS_PX / SIDE_TRACK_SHARE);
+
+export function nextHeaderDensity(
+  width: number,
+  current: HeaderDensity,
+  windowControls = false,
+): HeaderDensity {
   if (width <= 0) return current;
-  if (width >= HEADER_LABELS_AT_PX) return 'labels';
-  if (width < HEADER_ICONS_BELOW_PX) return 'icons';
+  const shift = windowControls ? CONTROLS_SHIFT_PX : 0;
+  if (width >= HEADER_LABELS_AT_PX + shift) return 'labels';
+  if (width < HEADER_ICONS_BELOW_PX + shift) return 'icons';
   return current;
 }

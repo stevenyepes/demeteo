@@ -124,16 +124,17 @@ export function NotificationBell() {
     }
   );
 
-  // Click outside closes the panel.
+  // Click outside closes the panel. `pointerdown` for the reason given in
+  // `src/components/AccountMenu.tsx`.
   useEffect(() => {
     if (!open) return;
-    const handler = (e: MouseEvent) => {
+    const handler = (e: PointerEvent) => {
       if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("pointerdown", handler);
+    return () => document.removeEventListener("pointerdown", handler);
   }, [open]);
 
   const handleClick = (n: Notification) => {
